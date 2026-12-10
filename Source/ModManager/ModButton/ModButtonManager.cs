@@ -75,6 +75,29 @@ public static class ModButtonManager
     private static IEnumerable<ModButton_Installed> Expansions =>
         AllButtons.Where(b => b.IsExpansion).Cast<ModButton_Installed>();
 
+    /// <summary>
+    ///     Expansions in the same order vanilla uses when resetting the mod list (release order: royalty, ideology,
+    ///     biotech, anomaly, odyssey). Unknown expansions are placed last, alphabetically.
+    /// </summary>
+    private static IEnumerable<ModButton_Installed> ExpansionsInReleaseOrder
+    {
+        get
+        {
+            var order = HarmonyLib.Traverse.Create(typeof(ModsConfig)).Field("ExpansionsInReleaseOrder")
+                            .GetValue<List<string>>() ??
+                        [];
+
+            int IndexOf(ModButton_Installed expansion)
+            {
+                var index = order.FindIndex(id =>
+                    string.Equals(id, expansion.Selected?.PackageId, System.StringComparison.OrdinalIgnoreCase));
+                return index < 0 ? int.MaxValue : index;
+            }
+
+            return Expansions.OrderBy(IndexOf).ThenBy(b => b.Name);
+        }
+    }
+
     public static List<Dependency> Issues
     {
         get
@@ -466,7 +489,7 @@ public static class ModButtonManager
 
             if (ModManager.Settings.AddExpansionsToNewModLists)
             {
-                foreach (var expansion in Expansions)
+                foreach (var expansion in ExpansionsInReleaseOrder)
                 {
                     expansion.Active = true;
                 }
